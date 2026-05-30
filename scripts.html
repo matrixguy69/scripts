@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deadstick Bush Pilot Simulator · Scripts</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,700;1,400&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+  --bg: #070e1c;
+  --bg2: #0c1628;
+  --ice: #b8d4f0;
+  --frost: #eef5ff;
+  --amber: #e8a030;
+  --glass: rgba(184,212,240,0.035);
+  --border: rgba(184,212,240,0.09);
+  --border-h: rgba(232,160,48,0.28);
+}
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--frost);
+  font-family: 'Inter', sans-serif;
+  font-weight: 300;
+  overflow-x: hidden;
+  cursor: none;
+}
+
+/* CURSOR */
+.cur, .cur-ring {
+  position: fixed; pointer-events: none;
+  border-radius: 50%; z-index: 9999;
+  transform: translate(-50%,-50%);
+}
+.cur { width: 7px; height: 7px; background: var(--amber); }
+.cur-ring {
+  width: 30px; height: 30px; z-index: 9998;
+  border: 1px solid rgba(232,160,48,0.3);
+  transition: width .22s, height .22s, border-color .2s;
+}
+body:has(.scard:hover) .cur-ring { width: 50px; height: 50px; border-color: rgba(232,160,48,0.55); }
+
+/* STARS */
+#stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+
+/* ======= HERO ======= */
+.hero {
+  position: relative; z-index: 1;
+  min-height: 100vh;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+
+.hero-mountains {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 50vh; pointer-events: none; z-index: 0;
+}
+
+.hero-content {
+  position: relative; z-index: 2;
+  flex: 1;
+  display: flex; flex-direction: column;
+  justify-content: center;
+  padding: 14vh 8vw 4vh;
+}
+
+/* Eyebrow tag */
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 10px;
+  font-size: 10px; letter-spacing: 0.28em; text-transform: uppercase;
+  color: var(--amber); margin-bottom: 2.2rem;
+  opacity: 0; animation: up .6s .2s forwards;
+}
+.eyebrow-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--amber); }
+
+/* Game title */
+.game-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(4.5rem, 9.5vw, 10rem);
+  line-height: 0.88;
+  letter-spacing: 0.025em;
+  color: var(--frost);
+  opacity: 0; animation: up .85s .35s forwards;
+}
+.game-title-sub {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: clamp(2rem, 4.2vw, 4.5rem);
+  line-height: 1;
+  letter-spacing: 0.07em;
+  color: var(--amber);
+  margin-bottom: 2.8rem;
+  opacity: 0; animation: up .85s .5s forwards;
+}
+
+/* Tagline in Playfair italic */
+.tagline {
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: clamp(1rem, 1.8vw, 1.3rem);
+  color: rgba(184,212,240,0.55);
+  max-width: 500px;
+  line-height: 1.6;
+  margin-bottom: 3rem;
+  opacity: 0; animation: up .85s .65s forwards;
+}
+
+/* Stat pills */
+.stats {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  opacity: 0; animation: up .85s .8s forwards;
+  margin-bottom: 0;
+}
+.stat-pill {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 12px; color: rgba(184,212,240,0.5);
+  letter-spacing: 0.04em;
+}
+.stat-pill strong { color: var(--ice); font-weight: 500; }
+
+/* Scroll nudge */
+.hero-foot {
+  position: relative; z-index: 2;
+  padding: 2rem 8vw 2.5rem;
+  display: flex; align-items: center; gap: 14px;
+  opacity: 0; animation: up .7s 1.1s forwards;
+}
+.scroll-bar {
+  width: 50px; height: 1px; background: rgba(184,212,240,0.1);
+  position: relative; overflow: hidden;
+}
+.scroll-bar::after {
+  content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, var(--amber), transparent);
+  animation: scan 2.4s 1.2s linear infinite;
+}
+@keyframes scan { to { left: 100%; } }
+.scroll-txt { font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: rgba(184,212,240,0.2); }
+
+/* Flying plane */
+.plane {
+  position: absolute; z-index: 3; pointer-events: none;
+  opacity: 0; animation: fly 16s 2s ease-in-out infinite;
+}
+@keyframes fly {
+  0%   { left: -10%; top: 30%; opacity: 0; transform: scale(.7) rotate(-1.5deg); }
+  6%   { opacity: .15; }
+  88%  { opacity: .1; }
+  100% { left: 110%; top: 23%; opacity: 0; transform: scale(.95) rotate(.5deg); }
+}
+
+@keyframes up {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ======= SECTION LABEL ======= */
+.sec-label {
+  position: relative; z-index: 1;
+  padding: 5vh 8vw 2.5vh;
+  opacity: 0; transform: translateY(20px);
+  transition: opacity .7s, transform .7s;
+}
+.sec-label.in { opacity: 1; transform: none; }
+.sec-label-row {
+  display: flex; align-items: center; gap: 1rem;
+  font-size: 9.5px; letter-spacing: 0.3em; text-transform: uppercase;
+  color: rgba(184,212,240,0.18);
+}
+.sec-label-row::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+/* ======= SCRIPTS ======= */
+.scripts-wrap { position: relative; z-index: 1; padding: 0 8vw 5vh; }
+.scripts-stack { display: flex; flex-direction: column; gap: 4px; }
+
+.scard {
+  position: relative;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden; cursor: none;
+  transition: border-color .35s, background .35s;
+  opacity: 0; transform: translateY(24px);
+  transition: opacity .7s, transform .7s, border-color .35s, background .35s;
+}
+.scard.in { opacity: 1; transform: none; }
+.scard:hover { border-color: var(--border-h); background: rgba(232,160,48,0.02); }
+
+.scard-bar {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: var(--amber);
+  transform: scaleY(0); transform-origin: bottom;
+  transition: transform .5s cubic-bezier(.16,1,.3,1);
+}
+.scard:hover .scard-bar { transform: scaleY(1); }
+
+.scard-inner {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 2.5rem;
+  padding: 2.5rem 2.5rem 2.5rem 2.8rem;
+  align-items: start;
+}
+
+/* Left */
+.smeta {}
+.snum {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 5rem; line-height: 1;
+  color: rgba(184,212,240,0.04);
+  transition: color .3s; margin-bottom: .2rem;
+}
+.scard:hover .snum { color: rgba(232,160,48,0.09); }
+.stitle {
+  font-family: 'Playfair Display', serif;
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: var(--frost); line-height: 1.2;
+  margin-bottom: .8rem;
+}
+.stype {
+  display: inline-block;
+  font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--amber);
+  border: 1px solid rgba(232,160,48,0.22);
+  padding: 3px 10px; border-radius: 2px;
+  margin-bottom: 1.1rem;
+}
+.snote {
+  font-size: 12.5px; color: rgba(184,212,240,0.32);
+  line-height: 1.65; font-style: italic;
+  margin-bottom: 1.5rem;
+}
+
+/* Download button */
+.dl-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 11px; font-weight: 500; letter-spacing: 0.06em;
+  color: var(--amber);
+  border: 1px solid rgba(232,160,48,0.25);
+  border-radius: 4px; padding: 7px 14px;
+  background: rgba(232,160,48,0.04);
+  cursor: pointer; text-decoration: none;
+  transition: background .2s, border-color .2s;
+  font-family: 'Inter', sans-serif;
+}
+.dl-btn:hover { background: rgba(232,160,48,0.1); border-color: rgba(232,160,48,0.5); }
+.dl-icon { font-size: 13px; }
+
+/* Right: script beats */
+.slines { display: flex; flex-direction: column; }
+
+.beat {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  gap: 0;
+  border-bottom: 1px solid rgba(184,212,240,0.045);
+  padding: .9rem 0;
+}
+.beat:last-child { border-bottom: none; }
+
+.bts {
+  font-size: 10.5px; font-weight: 500;
+  color: rgba(184,212,240,0.18);
+  font-variant-numeric: tabular-nums;
+  padding-top: 3px;
+  letter-spacing: 0.03em;
+}
+.beat.hook .bts { color: rgba(232,160,48,0.45); }
+.beat.cta  .bts { color: rgba(232,160,48,0.65); }
+
+.btxt {
+  font-size: 14.5px; line-height: 1.85;
+  color: rgba(210,228,255,0.58);
+  font-weight: 300;
+  transition: color .3s;
+}
+.scard:hover .btxt { color: rgba(210,228,255,0.75); }
+.beat.hook .btxt { color: var(--frost); font-weight: 400; }
+.beat.cta  .btxt { color: var(--amber); font-weight: 400; font-size: 13.5px; }
+
+/* ======= NOTES ======= */
+.notes-wrap {
+  position: relative; z-index: 1; padding: 0 8vw 10vh;
+  opacity: 0; transform: translateY(24px);
+  transition: opacity .7s, transform .7s;
+}
+.notes-wrap.in { opacity: 1; transform: none; }
+.notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px,1fr));
+  border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+}
+.ncell {
+  padding: 1.6rem 1.7rem;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  transition: background .25s;
+}
+.ncell:hover { background: var(--glass); }
+.ncell:nth-child(2n) { border-right: none; }
+.ncell:nth-last-child(-n+2) { border-bottom: none; }
+.nglyph { font-size: .95rem; color: var(--amber); margin-bottom: .65rem; display: block; opacity: .65; }
+.nhead { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--amber); margin-bottom: .5rem; font-weight: 500; }
+.nbody { font-size: 13px; line-height: 1.7; color: rgba(184,212,240,0.4); }
+
+/* FOOTER */
+footer {
+  position: relative; z-index: 1;
+  padding: 2.2rem 8vw;
+  border-top: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 1rem;
+}
+.fbrand { font-family: 'Bebas Neue', sans-serif; font-size: 1rem; letter-spacing: 0.12em; color: rgba(184,212,240,0.12); }
+.fnote { font-size: 11px; color: rgba(184,212,240,0.12); letter-spacing: 0.05em; }
+
+/* noise */
+body::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 1000; opacity: .02;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+@media(max-width:760px){
+  .scard-inner { grid-template-columns: 1fr; gap: 1.2rem; padding: 1.6rem 1.5rem 1.6rem 1.9rem; }
+  .snum { font-size: 3rem; }
+  .stats { gap: 6px; }
+  .notes-grid { grid-template-columns: 1fr; }
+  .ncell { border-right: none; }
+  .ncell:nth-last-child(-n+2) { border-bottom: 1px solid var(--border); }
+  .ncell:last-child { border-bottom: none; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+<div class="cur" id="cur"></div>
+<div class="cur-ring" id="ring"></div>
+
+<!-- ======= HERO ======= -->
+<section class="hero">
+
+  <svg class="hero-mountains" viewBox="0 0 1440 420" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="mg1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0d2040" stop-opacity=".45"/>
+        <stop offset="100%" stop-color="#070e1c" stop-opacity="1"/>
+      </linearGradient>
+      <linearGradient id="mg2" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0a1828" stop-opacity=".8"/>
+        <stop offset="100%" stop-color="#070e1c" stop-opacity="1"/>
+      </linearGradient>
+    </defs>
+    <path d="M0,420 L0,290 L70,210 L160,270 L270,165 L370,245 L470,140 L570,215 L670,105 L770,185 L870,85 L970,165 L1070,65 L1170,145 L1270,95 L1360,165 L1440,125 L1440,420 Z" fill="url(#mg1)"/>
+    <path d="M0,420 L0,340 L110,280 L220,325 L340,240 L460,300 L580,215 L680,280 L780,195 L880,265 L980,182 L1080,252 L1180,200 L1300,278 L1400,228 L1440,260 L1440,420 Z" fill="url(#mg2)"/>
+    <path d="M0,420 L0,385 L130,340 L260,378 L400,308 L520,368 L660,318 L780,372 L920,325 L1060,380 L1200,335 L1340,378 L1440,355 L1440,420 Z" fill="#070e1c"/>
+    <line x1="0" y1="210" x2="1440" y2="210" stroke="rgba(184,212,240,0.025)" stroke-width="1"/>
+  </svg>
+
+  <svg class="plane" width="100" height="34" viewBox="0 0 100 34">
+    <path d="M92,17 L8,6 L16,17 L8,28 Z" fill="rgba(184,212,240,0.55)"/>
+    <path d="M42,17 L30,6 L54,17 L30,28 Z" fill="rgba(184,212,240,0.35)"/>
+    <path d="M68,17 L60,11 L76,17 L60,23 Z" fill="rgba(184,212,240,0.25)"/>
+    <line x1="8" y1="17" x2="0" y2="17" stroke="rgba(184,212,240,0.12)" stroke-width="1" stroke-dasharray="2,3"/>
+  </svg>
+
+  <div class="hero-content">
+    <div class="eyebrow"><span class="eyebrow-dot"></span>YouTube Shorts Script Proposal</div>
+    <h1 class="game-title">DEADSTICK</h1>
+    <h2 class="game-title-sub">Bush Pilot Simulator</h2>
+    <p class="tagline">Three scripts, three angles on the same story. Each one built to match your format and pacing. Pick the one that fits the flight.</p>
+    <div class="stats">
+      <div class="stat-pill"><strong>3</strong> scripts</div>
+      <div class="stat-pill">Target <strong>50 seconds</strong></div>
+      <div class="stat-pill">Voiceover over gameplay</div>
+      <div class="stat-pill">Style ref: <strong>Meltopia Short</strong></div>
+    </div>
+  </div>
+
+  <div class="hero-foot">
+    <div class="scroll-bar"></div>
+    <span class="scroll-txt">Scroll to read scripts</span>
+  </div>
+
+</section>
+
+<!-- ======= SCRIPTS ======= -->
+<div class="sec-label" id="sl1">
+  <div class="sec-label-row">Script proposals</div>
+</div>
+
+<section class="scripts-wrap">
+  <div class="scripts-stack">
+
+    <!-- SCRIPT 01 -->
+    <div class="scard" id="sc1">
+      <div class="scard-bar"></div>
+      <div class="scard-inner">
+        <div class="smeta">
+          <div class="snum">01</div>
+          <div class="stitle">This sim does not start in the air</div>
+          <div class="stype">Career Hook</div>
+          <p class="snote">Closest match to your Meltopia format. Mechanic first, calm build, same CTA structure.</p>
+          <a class="dl-btn" id="dl1" href="#" download="Deadstick_Script_01.txt">
+            <span class="dl-icon">↓</span> Download Script
+          </a>
+        </div>
+        <div class="slines">
+          <div class="beat hook">
+            <span class="bts">0:00</span>
+            <span class="btxt">This flight sim does not start in the air. It starts with you checking weather on a vintage PC, towing your plane out of a hangar by hand, and deciding if today is even worth flying.</span>
+          </div>
+          <div class="beat">
+            <span class="bts">0:08</span>
+            <span class="btxt">In Deadstick you are building a bush pilot career from scratch. Picking cargo jobs, managing your reputation, and flying light aircraft into the most remote terrain on the map.</span>
+          </div>
+          <div class="beat">
+            <span class="bts">0:17</span>
+            <span class="btxt">No autopilot. No de-icing. Limited instruments. The backcountry does not care how good you think you are.</span>
+          </div>
+          <div class="beat">
+            <span class="bts">0:24</span>
+            <span class="btxt">As your career grows the routes get harder. Gravel strips in mountain valleys, industrial sites, wilderness clearings with no runway markings at all. And the weather is a live system. It changes mid-flight, and ignoring it costs you.</span>
+          </div>
+          <div class="beat">
+            <span class="bts">0:38</span>
+            <span class="btxt">It is tense, atmospheric, and genuinely satisfying in a way most flight sims are not.</span>
+          </div>
+          <div class="beat cta">
+            <span class="bts">0:44</span>
+            <span class="btxt">The game is called Deadstick Bush Pilot Simulator. Wishlist it on Steam right now.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCRIPT 02 -->
+    <div class="scard" id="sc2">
+      <div class="scard-bar"></div>
+      <div class="scard-inner">
+        <div class="smeta">
+          <div class="snum">02</div>
+          <div class="stitle">No autopilot. No second chances.</div>
+          <div class="stype">Danger Hook</div>
+          <p class="snote">Strongest single opening line. Drops the viewer into the stakes before they know the game.</p>
+          <a class="dl-btn" id="dl2" href="#" download="Deadstick_Script_02.txt">
+            <span class="dl-icon">↓</span> Download Script
+          </a>
+        </div>
+        <div class="slines">
+          <div class="beat hook">
+            <span class="bts">0:00</span>
+            <span class="btxt">This game drops you alone into the wilderness with a light aircraft, a cargo run to complete, and absolutely no autopilot to bail you out.</span>
+          </div>
+          <div class="beat">
+            <span class="bts">0:07</span>
+            <span class="btxt">Deadstick is a bush pilot simulator built around a career. You pick jobs, manage your reputation, and fly routes into terrain that gets progressively more remote and unforgiving. No navigation aids. No de-icing systems. Just stick, rudder, and whatever skill you have actually built.</span>
+          </div>
+          <div class="beat">
+            <span class="bts">0:22</span>
+            <span class="btxt">You start on the ground every time. Checking a flip phone for messages, towing your plane out manually, reading the weather before committing to a flight.</span>
+          </div>
+          <div class="beat">
+            <span class="bts">0:31</span>
+            <span class="btxt">And weather here is not cosmetic. Storm rolling in mid-route? That is your problem to solve. Land on a mountain strip you can barely see, or turn back and lose the job.</span>
+          </div>
+          <div class="beat">
+            <span class="bts">0:41</span>
+            <span class="btxt">Every landing feels earned. Because it is.</span>
+          </div>
+          <div class="beat cta">
+            <span class="bts">0:45</span>
+            <span class="btxt">The game is called Deadstick Bush Pilot Simulator. Wishlist it on Steam right now.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCRIPT 03 -->
+    <div class="scard" id="sc3">
+      <div class="scard-bar"></div>
+      <div class="scard-inner">
+        <div class="smeta">
+          <div class="snum">03</div>
+          <div class="stitle">Most sims put you in the cockpit</div>
+          <div class="stype">Contrast Hook</div>
+          <p class="snote">Boldest opener. Works best competing for attention in a heavy gaming Shorts feed.</p>
+          <a class="dl-btn" id="dl3" href="#" download="Deadstick_Script_03.txt">
+            <span class="dl-icon">↓</span> Download Script
+          </a>
+        </div>
+        <div class="slines">
+          <div class="beat hook">
+            <span class="bts">0:00</span>
+            <span class="btxt">Most flight sims put you straight in the cockpit. This one makes you earn it first.</span>
+          </div>
+          <div class="beat">
+            <span class="bts">0:05</span>
+            <span class="btxt">In Deadstick you are a bush pilot building a career from the ground up. And that starts literally on the ground. Checking weather, towing your own aircraft out of a hangar, choosing which cargo jobs to take.</span>
+          </div>
+          <div class="beat">
+            <span class="bts">0:16</span>
+            <span class="btxt">Then you fly with no autopilot, no navigation aids, no de-icing, into some of the wildest terrain a plane can reach. Unmarked wilderness strips. Mountain clearings. Industrial sites with no real runway.</span>
+          </div>
+          <div class="beat">
+            <span class="bts">0:27</span>
+            <span class="btxt">Weather is a full system that changes in real time and directly affects whether you make it back. The deeper into your career you go, the harder the decisions get. Take the risky route for the bigger payout, or play it safe and stay small.</span>
+          </div>
+          <div class="beat">
+            <span class="bts">0:41</span>
+            <span class="btxt">It is one of those sims where one good landing in bad weather is more satisfying than an hour anywhere else.</span>
+          </div>
+          <div class="beat cta">
+            <span class="bts">0:48</span>
+            <span class="btxt">The game is called Deadstick Bush Pilot Simulator. Wishlist it on Steam right now.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ======= NOTES ======= -->
+<div class="sec-label" id="sl2">
+  <div class="sec-label-row">Strategic notes</div>
+</div>
+
+<section class="notes-wrap" id="notesec">
+  <div class="notes-grid">
+    <div class="ncell">
+      <span class="nglyph">◈</span>
+      <div class="nhead">Recommendation</div>
+      <div class="nbody">Lead with Script 01. It mirrors the Meltopia structure beat for beat. Use Script 03 if you want a more aggressive scroll stopper.</div>
+    </div>
+    <div class="ncell">
+      <span class="nglyph">◇</span>
+      <div class="nhead">Real game details</div>
+      <div class="nbody">Flip phone, hangar towing, live weather system. All verified from the Deadstick open playtest. Specifics always beat adjectives.</div>
+    </div>
+    <div class="ncell">
+      <span class="nglyph">⊹</span>
+      <div class="nhead">Voice style</div>
+      <div class="nbody">Zero hype words. Calm and certain, same register as your existing Shorts. No incredible, no amazing, no mind-blowing.</div>
+    </div>
+    <div class="ncell">
+      <span class="nglyph">✦</span>
+      <div class="nhead">Timestamps</div>
+      <div class="nbody">Each beat is timed for natural reading pace. Use the timestamps as rough cut points for where gameplay footage should change.</div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="fbrand">Deadstick Bush Pilot Simulator · Script Proposal · 2026</div>
+  <div class="fnote">Prepared for B. Carlisle</div>
+</footer>
+
+<script>
+// Cursor
+const cur = document.getElementById('cur'), ring = document.getElementById('ring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;});
+(function loop(){
+  cur.style.cssText=`left:${mx}px;top:${my}px`;
+  rx+=(mx-rx)*.09; ry+=(my-ry)*.09;
+  ring.style.cssText=`left:${rx}px;top:${ry}px`;
+  requestAnimationFrame(loop);
+})();
+
+// Stars
+const cv=document.getElementById('stars'),ctx=cv.getContext('2d');
+let W,H,stars=[];
+function rsz(){W=cv.width=innerWidth;H=cv.height=innerHeight;}
+function mk(){stars=[];for(let i=0;i<200;i++)stars.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*.9+.15,a:Math.random()*.7+.15,ph:Math.random()*Math.PI*2,sp:Math.random()*.0003+.0002});}
+function draw(t){
+  ctx.clearRect(0,0,W,H);
+  stars.forEach(s=>{
+    const al=s.a*(0.3+0.7*Math.sin(t*s.sp*1000+s.ph));
+    ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(184,212,240,${al.toFixed(2)})`;ctx.fill();
+  });
+  requestAnimationFrame(draw);
+}
+rsz();mk();requestAnimationFrame(draw);
+window.addEventListener('resize',()=>{rsz();mk();});
+
+// Reveal
+function reveal(el){
+  const ob=new IntersectionObserver(ens=>{ens.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');ob.unobserve(e.target);}});},{threshold:.07});
+  ob.observe(el);
+}
+['sl1','sl2','sc1','sc2','sc3','notesec'].forEach((id,i)=>{
+  const el=document.getElementById(id);
+  if(el){ el.style.transitionDelay=(i*.08)+'s'; reveal(el); }
+});
+
+// Download buttons — generate .txt blob on click
+const scripts = {
+  dl1: `DEADSTICK BUSH PILOT SIMULATOR
+Script 01 - Career Hook
+Target duration: ~50 seconds
+-----------------------------
+
+[0:00 - HOOK]
+This flight sim does not start in the air. It starts with you checking weather on a vintage PC, towing your plane out of a hangar by hand, and deciding if today is even worth flying.
+
+[0:08]
+In Deadstick you are building a bush pilot career from scratch. Picking cargo jobs, managing your reputation, and flying light aircraft into the most remote terrain on the map.
+
+[0:17]
+No autopilot. No de-icing. Limited instruments. The backcountry does not care how good you think you are.
+
+[0:24]
+As your career grows the routes get harder. Gravel strips in mountain valleys, industrial sites, wilderness clearings with no runway markings at all. And the weather is a live system. It changes mid-flight, and ignoring it costs you.
+
+[0:38]
+It is tense, atmospheric, and genuinely satisfying in a way most flight sims are not.
+
+[0:44 - CTA]
+The game is called Deadstick Bush Pilot Simulator. Wishlist it on Steam right now.`,
+
+  dl2: `DEADSTICK BUSH PILOT SIMULATOR
+Script 02 - Danger Hook
+Target duration: ~50 seconds
+-----------------------------
+
+[0:00 - HOOK]
+This game drops you alone into the wilderness with a light aircraft, a cargo run to complete, and absolutely no autopilot to bail you out.
+
+[0:07]
+Deadstick is a bush pilot simulator built around a career. You pick jobs, manage your reputation, and fly routes into terrain that gets progressively more remote and unforgiving. No navigation aids. No de-icing systems. Just stick, rudder, and whatever skill you have actually built.
+
+[0:22]
+You start on the ground every time. Checking a flip phone for messages, towing your plane out manually, reading the weather before committing to a flight.
+
+[0:31]
+And weather here is not cosmetic. Storm rolling in mid-route? That is your problem to solve. Land on a mountain strip you can barely see, or turn back and lose the job.
+
+[0:41]
+Every landing feels earned. Because it is.
+
+[0:45 - CTA]
+The game is called Deadstick Bush Pilot Simulator. Wishlist it on Steam right now.`,
+
+  dl3: `DEADSTICK BUSH PILOT SIMULATOR
+Script 03 - Contrast Hook
+Target duration: ~50 seconds
+-----------------------------
+
+[0:00 - HOOK]
+Most flight sims put you straight in the cockpit. This one makes you earn it first.
+
+[0:05]
+In Deadstick you are a bush pilot building a career from the ground up. And that starts literally on the ground. Checking weather, towing your own aircraft out of a hangar, choosing which cargo jobs to take.
+
+[0:16]
+Then you fly with no autopilot, no navigation aids, no de-icing, into some of the wildest terrain a plane can reach. Unmarked wilderness strips. Mountain clearings. Industrial sites with no real runway.
+
+[0:27]
+Weather is a full system that changes in real time and directly affects whether you make it back. The deeper into your career you go, the harder the decisions get. Take the risky route for the bigger payout, or play it safe and stay small.
+
+[0:41]
+It is one of those sims where one good landing in bad weather is more satisfying than an hour anywhere else.
+
+[0:48 - CTA]
+The game is called Deadstick Bush Pilot Simulator. Wishlist it on Steam right now.`
+};
+
+Object.entries(scripts).forEach(([id, text]) => {
+  const btn = document.getElementById(id);
+  if (!btn) return;
+  btn.addEventListener('click', e => {
+    e.preventDefault();
+    const blob = new Blob([text], {type:'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = btn.getAttribute('download');
+    a.click(); URL.revokeObjectURL(url);
+  });
+});
+</script>
+</body>
+</html>
